@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { dayKey, formatKoreanDate } from '../lib/date'
+import { addDays, mondayOf } from '../lib/week'
 import type { Actions } from '../lib/store'
 import type { AppData, Area, Task } from '../types'
 import { Sheet } from './Sheet'
@@ -9,12 +10,19 @@ type Props = {
   data: AppData
   actions: Actions
   onOpenSettings: () => void
+  onPlanNextWeek: (weekStart: string) => void
 }
 
-export function Today({ data, actions, onOpenSettings }: Props) {
+export function Today({ data, actions, onOpenSettings, onPlanNextWeek }: Props) {
   const today = dayKey(0)
   const tomorrow = dayKey(1)
   const yesterday = dayKey(-1)
+  // 일요일, 또는 토요일 저녁 이후에 다음 주 계획 카드를 보여요 (한 번 닫으면 그 주엔 다시 안 띄워요)
+  const now = new Date()
+  const nextWeek = addDays(mondayOf(today), 7)
+  const planDue =
+    (now.getDay() === 0 || (now.getDay() === 6 && now.getHours() >= 18)) &&
+    !data.dismissedPlanWeeks.includes(nextWeek)
   const areaById = new Map(data.areas.map((a) => [a.id, a]))
   const pickable = data.areas.filter((a) => !a.hidden)
 
@@ -52,6 +60,21 @@ export function Today({ data, actions, onOpenSettings }: Props) {
           <GearIcon />
         </button>
       </header>
+
+      {planDue && (
+        <section className="card plan-card">
+          <p className="card-title">다음 주 계획을 세워볼까요?</p>
+          <div className="plan-nav">
+            <button className="text-btn" onClick={() => actions.dismissPlanWeek(nextWeek)}>
+              건너뛰기
+            </button>
+            <span className="grow" />
+            <button className="primary-btn half" onClick={() => onPlanNextWeek(nextWeek)}>
+              계획 세우기
+            </button>
+          </div>
+        </section>
+      )}
 
       {leftover.length > 0 && (
         <div className="banner">
@@ -231,7 +254,7 @@ function TaskList({
   )
 }
 
-function TaskRow({
+export function TaskRow({
   task,
   area,
   onToggle,

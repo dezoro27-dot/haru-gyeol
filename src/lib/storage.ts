@@ -1,5 +1,5 @@
 import { DEFAULT_AREAS, STORAGE_KEY } from '../config'
-import type { AppData, Area, DayRecord, Task } from '../types'
+import type { AppData, Area, DayRecord, Task, WeekGoal, WeeklyReview } from '../types'
 
 export function emptyData(): AppData {
   return {
@@ -7,11 +7,15 @@ export function emptyData(): AppData {
     areas: DEFAULT_AREAS.map((a) => ({ ...a })),
     tasks: [],
     days: [],
+    weekGoals: [],
+    reviews: [],
+    dismissedPlanWeeks: [],
     groupByArea: true,
   }
 }
 
 // 백업 파일이나 저장된 값이 우리 구조인지 확인하고, 빠진 칸은 기본값으로 채워요.
+// 예전 버전(1단계) 데이터에는 주간 목표·회고가 없으므로 빈 배열로 채워요.
 export function normalize(raw: unknown): AppData {
   if (!raw || typeof raw !== 'object') throw new Error('형식이 맞지 않아요')
   const r = raw as Partial<AppData>
@@ -23,6 +27,9 @@ export function normalize(raw: unknown): AppData {
     areas: r.areas as Area[],
     tasks: (r.tasks as Task[]).map((t) => ({ ...t, goalId: t.goalId ?? null })),
     days: r.days as DayRecord[],
+    weekGoals: ((r.weekGoals ?? []) as WeekGoal[]).map((g) => ({ ...g, yearGoalId: g.yearGoalId ?? null })),
+    reviews: (r.reviews ?? []) as WeeklyReview[],
+    dismissedPlanWeeks: (r.dismissedPlanWeeks ?? []) as string[],
     groupByArea: r.groupByArea ?? true,
   }
 }

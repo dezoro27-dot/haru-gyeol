@@ -11,10 +11,10 @@ export type Task = {
   id: string
   title: string
   areaId: string | null // 영역이 삭제되면 null (미분류)
-  date: string // 계획한 날짜 YYYY-MM-DD (2단계 주간 균형에 사용)
+  date: string // 계획한 날짜 YYYY-MM-DD
   done: boolean
-  doneAt: string | null // 완료 시각 ISO (2단계에서 사용)
-  goalId: string | null // 3단계 '목표 → 할 일' 연결용 빈 칸
+  doneAt: string | null // 완료 시각 ISO
+  goalId: string | null // 주간 목표 또는 올해 목표 연결용 (지금은 빈 칸)
   createdAt: string
   updatedAt: string
 }
@@ -29,10 +29,34 @@ export type DayRecord = {
   updatedAt: string
 }
 
+// 주간 핵심 목표 (월요일 날짜로 묶어요)
+export type WeekGoal = {
+  id: string
+  weekStart: string // 그 주 월요일 YYYY-MM-DD
+  text: string
+  areaId: string | null
+  done: boolean
+  yearGoalId: string | null // 3단계: 올해 목표 연결용 빈 칸
+  createdAt: string
+  updatedAt: string
+}
+
+// 주간 회고 (5단계 AI 요약에 사용)
+export type WeeklyReview = {
+  weekStart: string
+  good: string // 잘된 점
+  bad: string // 아쉬운 점
+  next: string // 다음 주에 바꿔볼 한 가지
+  updatedAt: string
+}
+
 export type AppData = {
   schemaVersion: 1
   areas: Area[]
   tasks: Task[]
   days: DayRecord[]
+  weekGoals: WeekGoal[]
+  reviews: WeeklyReview[]
+  dismissedPlanWeeks: string[] // '다음 주 계획' 카드를 닫은 주의 월요일
   groupByArea: boolean // 오늘 화면 '영역별 보기' 설정
 }

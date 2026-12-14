@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { loadData, saveData } from './storage'
 import { newId } from './id'
-import type { AppData, Area, DayRecord, Energy, Task } from '../types'
+import type { AppData, Area, DayRecord, Energy, Task, WeekGoal, WeeklyReview } from '../types'
 
 const nowIso = () => new Date().toISOString()
 
@@ -82,6 +82,53 @@ export function useAppData() {
     }))
   }, [])
 
+  const addWeekGoal = useCallback((weekStart: string, text: string, areaId: string | null) => {
+    const clean = text.trim()
+    if (!clean) return
+    const g: WeekGoal = {
+      id: newId(),
+      weekStart,
+      text: clean,
+      areaId,
+      done: false,
+      yearGoalId: null,
+      createdAt: nowIso(),
+      updatedAt: nowIso(),
+    }
+    setData((d) => ({ ...d, weekGoals: [...d.weekGoals, g] }))
+  }, [])
+
+  const toggleWeekGoal = useCallback((id: string) => {
+    setData((d) => ({
+      ...d,
+      weekGoals: d.weekGoals.map((g) => (g.id === id ? { ...g, done: !g.done, updatedAt: nowIso() } : g)),
+    }))
+  }, [])
+
+  const deleteWeekGoal = useCallback((id: string) => {
+    setData((d) => ({ ...d, weekGoals: d.weekGoals.filter((g) => g.id !== id) }))
+  }, [])
+
+  const saveReview = useCallback((weekStart: string, good: string, bad: string, next: string) => {
+    const rec: WeeklyReview = {
+      weekStart,
+      good: good.trim(),
+      bad: bad.trim(),
+      next: next.trim(),
+      updatedAt: nowIso(),
+    }
+    setData((d) => ({ ...d, reviews: [...d.reviews.filter((r) => r.weekStart !== weekStart), rec] }))
+  }, [])
+
+  const dismissPlanWeek = useCallback((weekStart: string) => {
+    setData((d) => ({
+      ...d,
+      dismissedPlanWeeks: d.dismissedPlanWeeks.includes(weekStart)
+        ? d.dismissedPlanWeeks
+        : [...d.dismissedPlanWeeks, weekStart],
+    }))
+  }, [])
+
   const setGroupByArea = useCallback((on: boolean) => {
     setData((d) => ({ ...d, groupByArea: on }))
   }, [])
@@ -104,6 +151,11 @@ export function useAppData() {
       deleteArea,
       setGroupByArea,
       replaceAll,
+      addWeekGoal,
+      toggleWeekGoal,
+      deleteWeekGoal,
+      saveReview,
+      dismissPlanWeek,
     },
   }
 }
