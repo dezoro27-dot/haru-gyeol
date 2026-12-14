@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { dayKey, formatKoreanDate } from '../lib/date'
 import { addDays, mondayOf } from '../lib/week'
 import type { Actions } from '../lib/store'
-import type { AppData, Area, Task } from '../types'
+import type { AppData, Area, Goal, Task } from '../types'
 import { Sheet } from './Sheet'
+import { GoalSelect, GoalTag } from './GoalSelect'
+import { HabitStrip } from './HabitStrip'
 import { Wrapup } from './Wrapup'
 
 type Props = {
@@ -34,13 +36,17 @@ export function Today({ data, actions, onOpenSettings, onPlanNextWeek }: Props) 
 
   const [draft, setDraft] = useState('')
   const [draftArea, setDraftArea] = useState<string | null>(pickable[0]?.id ?? null)
+  const [draftGoal, setDraftGoal] = useState<string | null>(null)
+  const activeGoals = data.goals.filter((g) => !g.archived)
+  const goalNameById = new Map(data.goals.map((g) => [g.id, g.title]))
   const [menuId, setMenuId] = useState<string | null>(null)
   const [editId, setEditId] = useState<string | null>(null)
 
   const submit = () => {
     if (!draft.trim()) return
-    actions.addTask(draft, draftArea, today)
+    actions.addTask(draft, draftArea, today, draftGoal)
     setDraft('')
+    setDraftGoal(null)
   }
 
   const menuTask = data.tasks.find((t) => t.id === menuId) ?? null
@@ -113,11 +119,14 @@ export function Today({ data, actions, onOpenSettings, onPlanNextWeek }: Props) 
               미분류
             </button>
           </div>
+          <GoalSelect goals={activeGoals} value={draftGoal} onChange={setDraftGoal} />
           <button className="primary-btn" type="submit" disabled={!draft.trim()}>
             추가
           </button>
         </form>
       </section>
+
+      <HabitStrip data={data} today={today} onToggle={(id) => actions.toggleHabitLog(id, today)} />
 
       <div className="mode-row">
         <button
@@ -143,6 +152,7 @@ export function Today({ data, actions, onOpenSettings, onPlanNextWeek }: Props) 
           tasks={todays}
           areas={data.areas}
           areaById={areaById}
+          goalNameById={goalNameById}
           grouped={data.groupByArea}
           onToggle={actions.toggleTask}
           onMenu={setMenuId}
@@ -192,9 +202,11 @@ export function Today({ data, actions, onOpenSettings, onPlanNextWeek }: Props) 
           task={editTask}
           areas={pickable}
           currentArea={editTask.areaId ? areaById.get(editTask.areaId) ?? null : null}
+          goals={activeGoals}
+          currentGoalId={editTask.goalId}
           onClose={() => setEditId(null)}
-          onSave={(title, areaId) => {
-            actions.updateTask(editTask.id, { title: title.trim() || editTask.title, areaId })
+          onSave={(title, areaId, goalId) => {
+            actions.updateTask(editTask.id, { title: title.trim() || editTask.title, areaId, goalId })
             setEditId(null)
           }}
         />
@@ -207,6 +219,7 @@ function TaskList({
   tasks,
   areas,
   areaById,
+  goalNameById,
   grouped,
   onToggle,
   onMenu,
@@ -214,6 +227,7 @@ function TaskList({
   tasks: Task[]
   areas: Area[]
   areaById: Map<string, Area>
+  goalNameById: Map<string, string>
   grouped: boolean
   onToggle: (id: string) => void
   onMenu: (id: string) => void
@@ -223,6 +237,7 @@ function TaskList({
       key={t.id}
       task={t}
       area={t.areaId ? areaById.get(t.areaId) ?? null : null}
+      goalName={t.goalId ? goalNameById.get(t.goalId) : undefined}
       onToggle={() => onToggle(t.id)}
       onMenu={() => onMenu(t.id)}
     />
@@ -257,11 +272,13 @@ function TaskList({
 export function TaskRow({
   task,
   area,
+  goalName,
   onToggle,
   onMenu,
 }: {
   task: Task
   area: Area | null
+  goalName?: string
   onToggle: () => void
   onMenu: () => void
 }) {
@@ -271,7 +288,10 @@ export function TaskRow({
         <span className="check" style={task.done ? undefined : { borderColor: area?.color ?? '#CFC9C1' }}>
           {task.done && '✓'}
         </span>
-        <span className="task-title">{task.title}</span>
+        <span className="task-title">
+          {task.title}
+          {goalName && <GoalTag name={goalName} />}
+        </span>
       </button>
       <button className="more-btn" aria-label="더보기" onClick={onMenu}>
         ···
@@ -284,17 +304,22 @@ function EditSheet({
   task,
   areas,
   currentArea,
+  goals,
+  currentGoalId,
   onClose,
   onSave,
 }: {
   task: Task
   areas: Area[]
   currentArea: Area | null
+  goals: Goal[]
+  currentGoalId: string | null
   onClose: () => void
-  onSave: (title: string, areaId: string | null) => void
+  onSave: (title: string, areaId: string | null, goalId: string | null) => void
 }) {
   const [title, setTitle] = useState(task.title)
   const [areaId, setAreaId] = useState<string | null>(currentArea?.id ?? null)
+  const [goalId, setGoalId] = useState<string | null>(currentGoalId)
   return (
     <Sheet title="할 일 수정" onClose={onClose}>
       <input className="text-input" value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -306,7 +331,9 @@ function EditSheet({
           미분류
         </button>
       </div>
-      <button className="primary-btn" onClick={() => onSave(title, areaId)}>
+      <p className="label">목표 연결 (선택)</p>
+      <GoalSelect goals={goals} value={goalId} onChange={setGoalId} />
+      <button className="primary-btn" onClick={() => onSave(title, areaId, goalId)}>
         저장
       </button>
     </Sheet>

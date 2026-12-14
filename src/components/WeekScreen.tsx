@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { dayKey } from '../lib/date'
 import type { Actions } from '../lib/store'
 import { addDays, mondayOf, parseKey, WEEKDAY_LABELS, weekDays, weekRangeLabel } from '../lib/week'
-import type { Area, AppData, Task } from '../types'
+import type { Area, AppData, Goal, Task } from '../types'
 import { AreaChip, TaskRow } from './Today'
+import { GoalSelect } from './GoalSelect'
 import { Sheet } from './Sheet'
 
 type Props = {
@@ -32,6 +33,8 @@ export function WeekScreen({ data, actions, weekStart, onWeekChange, planning, o
   // 계획 2단계: 지난 주에 못 끝낸 일 (지난 주 전체 중 미완료)
   const carry = data.tasks.filter((t) => t.date >= prevStart && t.date < weekStart && !t.done)
   const menuTask = data.tasks.find((t) => t.id === menuId) ?? null
+  const activeGoals = data.goals.filter((g) => !g.archived)
+  const goalNameById = new Map(data.goals.map((g) => [g.id, g.title]))
 
   return (
     <div className="page">
@@ -112,6 +115,12 @@ export function WeekScreen({ data, actions, weekStart, onWeekChange, planning, o
                   </span>
                   <span className="task-title">{g.text}</span>
                 </button>
+                <GoalSelect
+                  compact
+                  goals={activeGoals}
+                  value={g.goalId}
+                  onChange={(id) => actions.updateWeekGoal(g.id, { goalId: id })}
+                />
                 <button
                   className="more-btn"
                   aria-label="목표 삭제"
@@ -125,7 +134,13 @@ export function WeekScreen({ data, actions, weekStart, onWeekChange, planning, o
             )
           })}
         </ul>
-        {goals.length < 3 && <GoalAdd pickable={pickable} onAdd={(text, areaId) => actions.addWeekGoal(weekStart, text, areaId)} />}
+        {goals.length < 3 && (
+          <GoalAdd
+            pickable={pickable}
+            goals={activeGoals}
+            onAdd={(text, areaId, goalId) => actions.addWeekGoal(weekStart, text, areaId, goalId)}
+          />
+        )}
       </section>
 
       <section className="week-days">
@@ -154,13 +169,18 @@ export function WeekScreen({ data, actions, weekStart, onWeekChange, planning, o
                         key={t.id}
                         task={t}
                         area={t.areaId ? areaById.get(t.areaId) ?? null : null}
+                        goalName={t.goalId ? goalNameById.get(t.goalId) : undefined}
                         onToggle={() => actions.toggleTask(t.id)}
                         onMenu={() => setMenuId(t.id)}
                       />
                     ))}
                   </ul>
                   {list.length === 0 && <p className="small muted">이 날은 아직 할 일이 없어요.</p>}
-                  <DayAdd pickable={pickable} onAdd={(text, areaId) => actions.addTask(text, areaId, day)} />
+                  <DayAdd
+                    pickable={pickable}
+                    goals={activeGoals}
+                    onAdd={(text, areaId, goalId) => actions.addTask(text, areaId, day, goalId)}
+                  />
                 </div>
               )}
             </div>
@@ -176,17 +196,21 @@ export function WeekScreen({ data, actions, weekStart, onWeekChange, planning, o
 
 function GoalAdd({
   pickable,
+  goals,
   onAdd,
 }: {
   pickable: Area[]
-  onAdd: (text: string, areaId: string | null) => void
+  goals: Goal[]
+  onAdd: (text: string, areaId: string | null, goalId: string | null) => void
 }) {
   const [text, setText] = useState('')
   const [areaId, setAreaId] = useState<string | null>(null)
+  const [goalId, setGoalId] = useState<string | null>(null)
   const submit = () => {
     if (!text.trim()) return
-    onAdd(text, areaId)
+    onAdd(text, areaId, goalId)
     setText('')
+    setGoalId(null)
   }
   return (
     <form
@@ -205,6 +229,7 @@ function GoalAdd({
           영역 없음
         </button>
       </div>
+      <GoalSelect goals={goals} value={goalId} onChange={setGoalId} />
       <button className="primary-btn" type="submit" disabled={!text.trim()}>
         목표 추가
       </button>
@@ -214,17 +239,21 @@ function GoalAdd({
 
 function DayAdd({
   pickable,
+  goals,
   onAdd,
 }: {
   pickable: Area[]
-  onAdd: (text: string, areaId: string | null) => void
+  goals: Goal[]
+  onAdd: (text: string, areaId: string | null, goalId: string | null) => void
 }) {
   const [text, setText] = useState('')
   const [areaId, setAreaId] = useState<string | null>(pickable[0]?.id ?? null)
+  const [goalId, setGoalId] = useState<string | null>(null)
   const submit = () => {
     if (!text.trim()) return
-    onAdd(text, areaId)
+    onAdd(text, areaId, goalId)
     setText('')
+    setGoalId(null)
   }
   return (
     <form
@@ -243,6 +272,7 @@ function DayAdd({
           미분류
         </button>
       </div>
+      <GoalSelect goals={goals} value={goalId} onChange={setGoalId} />
       <button className="primary-btn" type="submit" disabled={!text.trim()}>
         추가
       </button>

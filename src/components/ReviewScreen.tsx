@@ -3,6 +3,8 @@ import { dayKey } from '../lib/date'
 import type { Actions } from '../lib/store'
 import { addDays, mondayOf, parseKey, WEEKDAY_LABELS, weekDays, weekRangeLabel } from '../lib/week'
 import type { AppData, WeeklyReview } from '../types'
+import { progressAt } from '../lib/goals'
+import { weekCount, weekTarget } from '../lib/habits'
 
 type Props = { data: AppData; actions: Actions }
 
@@ -18,12 +20,28 @@ export function ReviewScreen({ data, actions }: Props) {
   const review = data.reviews.find((r) => r.weekStart === weekStart)
   const hasAnyRecord = total > 0 || data.days.some((d) => days.includes(d.date))
 
-  // 영역별 완료 개수 (미분류는 균형 계산에서 빼요)
+  // 영역 균형: 끝낸 할 일 + 체크한 습관 (미분류는 빼요)
   const visible = data.areas.filter((a) => !a.hidden)
+  const habitLogsWeek = data.habitLogs.filter((l) => days.includes(l.date))
+  const habitCountIn = (areaId: string) =>
+    habitLogsWeek.filter((l) => data.habits.find((h) => h.id === l.habitId)?.areaId === areaId).length
   const perArea = data.areas.map((a) => ({
     area: a,
-    count: doneTasks.filter((t) => t.areaId === a.id).length,
+    count: doneTasks.filter((t) => t.areaId === a.id).length + habitCountIn(a.id),
   }))
+  const balanceTotal = perArea.reduce((s, p) => s + p.count, 0)
+
+  // 목표 진행률이 이번 주에 오른 것 (주 시작 시점 → 다음 주 시작 시점)
+  const startIso = (k: string) => parseKey(k).toISOString()
+  const moved = data.goals
+    .filter((g) => !g.archived)
+    .map((g) => ({
+      g,
+      before: Math.round(progressAt(data, g, startIso(weekStart)) * 100),
+      after: Math.round(progressAt(data, g, startIso(addDays(weekStart, 7))) * 100),
+    }))
+    .filter((x) => x.after > x.before)
+  const activeHabits = data.habits.filter((h) => !h.archived)
 
   return (
     <div className="page">
@@ -58,7 +76,7 @@ export function ReviewScreen({ data, actions }: Props) {
 
           <section className="card">
             <h2 className="card-title">영역 균형</h2>
-            {doneCount === 0 ? (
+            {balanceTotal === 0 ? (
               <p className="small muted">아직 완료한 일이 없어요.</p>
             ) : (
               <div className="bar" role="img" aria-label="영역별 완료 비율">
@@ -67,7 +85,7 @@ export function ReviewScreen({ data, actions }: Props) {
                   .map((p) => (
                     <span
                       key={p.area.id}
-                      style={{ width: `${(p.count / doneCount) * 100}%`, background: p.area.color }}
+                      style={{ width: `${(p.count / balanceTotal) * 100}%`, background: p.area.color }}
                       title={`${p.area.name} ${p.count}개`}
                     />
                   ))}
@@ -82,7 +100,35 @@ export function ReviewScreen({ data, actions }: Props) {
                 </li>
               ))}
             </ul>
-            <BalanceNote doneCount={doneCount} visible={visible} perArea={perArea} />
+            <BalanceNote doneCount={balanceTotal} visible={visible} perArea={perArea} />
+          </section>
+
+          <section className="card">
+            <h2 className="card-title">이번 주 습관</h2>
+            {activeHabits.length === 0 && <p className="small muted">습관을 만들면 여기서 주간 달성을 볼 수 있어요.</p>}
+            {activeHabits.map((h) => {
+              const c = weekCount(data.habitLogs, h.id, weekStart)
+              const t = weekTarget(h)
+              return (
+                <div className="habit-rate" key={h.id}>
+                  <span className="habit-rate-name">{h.name}</span>
+                  <span className="muted">{c}/{t}</span>
+                  <div className="progress">
+                    <span style={{ width: `${Math.min(100, (c / t) * 100)}%` }} />
+                  </div>
+                </div>
+              )
+            })}
+          </section>
+
+          <section className="card">
+            <h2 className="card-title">이번 주 진행이 오른 목표</h2>
+            {moved.length === 0 && <p className="small muted">이번 주에 진행률이 오른 목표는 없어요.</p>}
+            {moved.map((x) => (
+              <p key={x.g.id} className="moved-row">
+                {x.g.title} <span className="muted">{x.before}%</span> → <strong>{x.after}%</strong>
+              </p>
+            ))}
           </section>
 
           <section className="card">

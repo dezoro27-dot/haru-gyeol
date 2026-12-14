@@ -14,7 +14,7 @@ export type Task = {
   date: string // 계획한 날짜 YYYY-MM-DD
   done: boolean
   doneAt: string | null // 완료 시각 ISO
-  goalId: string | null // 주간 목표 또는 올해 목표 연결용 (지금은 빈 칸)
+  goalId: string | null // 연결된 목표 (없으면 null)
   createdAt: string
   updatedAt: string
 }
@@ -36,7 +36,8 @@ export type WeekGoal = {
   text: string
   areaId: string | null
   done: boolean
-  yearGoalId: string | null // 3단계: 올해 목표 연결용 빈 칸
+  doneAt: string | null
+  goalId: string | null // 연결된 목표
   createdAt: string
   updatedAt: string
 }
@@ -50,6 +51,50 @@ export type WeeklyReview = {
   updatedAt: string
 }
 
+// 목표: 올해 목표(horizon 'year') 또는 분기 목표(horizon 'quarter', quarter 1~4)
+export type Goal = {
+  id: string
+  title: string
+  areaId: string | null
+  year: number
+  horizon: 'year' | 'quarter'
+  quarter: 1 | 2 | 3 | 4 | null
+  parentId: string | null // 분기 목표가 붙는 올해 목표
+  mode: 'auto' | 'manual' // auto: 연결된 할 일·주간 목표로 계산 / manual: 숫자 직접 입력
+  target: number | null // manual일 때 목표 숫자
+  unit: string // manual일 때 단위 (예: 권)
+  current: number // manual일 때 현재 숫자
+  history: { at: string; value: number }[] // manual 숫자가 바뀔 때마다 기록 (주간 변화 계산용)
+  done: boolean // 사용자가 완료 표시
+  doneAt: string | null
+  archived: boolean // 보관(목록에서 숨김)
+  createdAt: string
+  updatedAt: string
+}
+
+export type HabitFreq =
+  | { type: 'daily' }
+  | { type: 'weekly'; times: number } // 주 N회
+  | { type: 'days'; days: number[] } // 특정 요일 (0=월 … 6=일)
+
+export type Habit = {
+  id: string
+  name: string
+  areaId: string | null
+  freq: HabitFreq
+  goalId: string | null
+  reminderTime: string | null // 4단계 알림용 빈 칸 (예: '07:30')
+  archived: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export type HabitLog = {
+  habitId: string
+  date: string // YYYY-MM-DD
+  createdAt: string
+}
+
 export type AppData = {
   schemaVersion: 1
   areas: Area[]
@@ -58,5 +103,8 @@ export type AppData = {
   weekGoals: WeekGoal[]
   reviews: WeeklyReview[]
   dismissedPlanWeeks: string[] // '다음 주 계획' 카드를 닫은 주의 월요일
+  goals: Goal[]
+  habits: Habit[]
+  habitLogs: HabitLog[]
   groupByArea: boolean // 오늘 화면 '영역별 보기' 설정
 }

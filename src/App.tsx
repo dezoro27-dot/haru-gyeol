@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ComingSoon } from './components/ComingSoon'
+import { GoalsScreen } from './components/GoalsScreen'
 import { ReviewScreen } from './components/ReviewScreen'
 import { Settings } from './components/Settings'
 import { Today } from './components/Today'
@@ -61,7 +61,7 @@ export default function App() {
             }}
           />
         )}
-        {tab === 'goal' && <ComingSoon name="목표" />}
+        {tab === 'goal' && <GoalsScreen data={data} actions={actions} />}
         {tab === 'review' && <ReviewScreen data={data} actions={actions} />}
       </main>
       <nav className="tabbar" aria-label="하단 메뉴">
